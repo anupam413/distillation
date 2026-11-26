@@ -25,12 +25,16 @@ fi
 
 python -m pip install --upgrade pip
 # torch>=2.6 is required: transformers refuses to resume from checkpoints on older torch (CVE-2025-32434).
+TORCH_SPEC="${TORCH_SPEC:-torch>=2.6}"
 if [ -n "$TORCH_INDEX_URL" ]; then
-    python -m pip install "torch>=2.6" --index-url "$TORCH_INDEX_URL"
+    python -m pip install "$TORCH_SPEC" --index-url "$TORCH_INDEX_URL"
 else
-    python -m pip install "torch>=2.6"
+    python -m pip install "$TORCH_SPEC"
 fi
-python -m pip install -r requirements.txt
+# The constraint stops any other package from silently swapping in a different torch build.
+CONSTRAINT_FILE="$KD_SCRATCH/torch-constraint.txt"
+python -c "import torch; print('torch==' + torch.__version__)" > "$CONSTRAINT_FILE"
+python -m pip install -r requirements.txt -c "$CONSTRAINT_FILE"
 
 python - <<'EOF'
 import torch, transformers, peft

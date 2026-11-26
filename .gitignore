@@ -5,6 +5,7 @@ logs/
 wandb/
 *.safetensors
 *.bin
+.git
 
 # python
 __pycache__/

@@ -27,6 +27,16 @@ def main() -> None:
     if torch.cuda.is_available():
         props = torch.cuda.get_device_properties(0)
         print(f"GPU: {props.name} | {props.total_memory / 1e9:.1f} GB | bf16: {torch.cuda.is_bf16_supported()}")
+        arch = f"sm_{props.major}{props.minor}"
+        built_for = torch.cuda.get_arch_list()
+        print(f"GPU architecture {arch} | this torch build supports {built_for}")
+        if arch not in built_for:
+            raise SystemExit(
+                f"ERROR: this PyTorch build has no kernels for {arch}. "
+                "Set TORCH_SPEC / TORCH_INDEX_URL in hpc/cluster.env to an older build and rerun setup_env.sh."
+            )
+        x = torch.randn(256, 256, device="cuda", dtype=torch.float16)
+        print("fp16 matmul on GPU OK:", bool(torch.isfinite(x @ x).all()))
     else:
         print("WARNING: no GPU visible. Training on CPU is not feasible — check --gres / torch CUDA build.")
     print("training precision:", half_dtype())
@@ -62,6 +72,8 @@ def main() -> None:
     loss = model(**{k: v.to(device) for k, v in batch.items()}).loss
     loss.backward()
     print(f"loss = {loss.item():.3f}  (a base model on Dolly is typically ~1.5-3)")
+    if not torch.isfinite(loss):
+        raise SystemExit("ERROR: loss is NaN/inf — fp16 overflow. Send this log to fix the precision setup.")
     if torch.cuda.is_available():
         print(f"peak GPU memory for this step: {torch.cuda.max_memory_allocated() / 1e9:.1f} GB")
 

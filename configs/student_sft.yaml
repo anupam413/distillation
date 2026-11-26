@@ -13,9 +13,9 @@ learning_rate: 1.0e-5     # placeholder — set to the winner of the week-1 swee
 lr_scheduler: cosine
 warmup_ratio: 0.03
 weight_decay: 0.0
-per_device_train_batch_size: 8
-gradient_accumulation_steps: 4   # effective batch = 32
-per_device_eval_batch_size: 16
+per_device_train_batch_size: 4
+gradient_accumulation_steps: 8   # effective batch = 4 x 8 = 32 (V100-sized; keep 32 if you change these)
+per_device_eval_batch_size: 8
 eval_every_steps: 100
 logging_steps: 10
 gradient_checkpointing: true
