@@ -1,0 +1,182 @@
+\documentclass[conference]{IEEEtran}
+% Overleaf: New Project -> Upload Project -> upload this paper/ folder. IEEEtran.cls is built in.
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{xcolor}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\begin{document}
+
+\title{When Does Distillation Pay Off? Data Budget and Teacher-Signal Sparsity in Distilling a LoRA-Tuned Llama-3.2-3B into 1B}
+
+\author{\IEEEauthorblockN{\todo{Your Name}}
+\IEEEauthorblockA{\todo{Department, University}\\
+\todo{email}}}
+
+\maketitle
+
+\begin{abstract}
+\todo{Write last (week 3), 150--250 words. One sentence each: problem (LLMs are costly to deploy);
+approach (LoRA-tuned 3B teacher distilled into a 1B student on Dolly-15k); research questions
+(data budget, top-$k$ teacher signal); main quantitative finding; what it means for practitioners.}
+\end{abstract}
+
+\begin{IEEEkeywords}
+knowledge distillation, large language models, parameter-efficient fine-tuning, LoRA, model compression
+\end{IEEEkeywords}
+
+% =====================================================================================
+\section{Introduction}
+% Paragraph 1 — Motivation: LLM inference cost; small models are cheaper but weaker.
+% Paragraph 2 — Knowledge distillation as the fix [hinton2015distilling, kim2016sequence, gu2024minillm];
+%               and LoRA as the cheap way to specialise a teacher [hu2022lora].
+% Paragraph 3 — The gap: prior LLM-KD work compares *divergences*; less is known about *when* KD helps
+%               relative to plain SFT for small-scale instruction tuning, and how much of the
+%               teacher's distribution the student actually needs.
+% Paragraph 4 — Research questions:
+\noindent\textbf{RQ1:} At an equal training budget, does logit distillation from a LoRA-tuned teacher
+outperform supervised fine-tuning (SFT) of the student, and which task categories transfer?
+
+\noindent\textbf{RQ2:} How does the advantage of distillation over SFT change as the student's
+training data shrinks (10\%, 25\%, 50\%, 100\%)?
+
+\noindent\textbf{RQ3:} How much of the teacher's output distribution is needed? We distill from only
+the top-$k$ teacher probabilities ($k \in \{1, 10, 100\}$) and measure quality against storage cost.
+
+% Paragraph 5 — Contributions (fill numbers in week 3):
+\noindent Our contributions are:
+\begin{itemize}
+  \item \todo{A controlled comparison of SFT, word-level KD and sequence-level KD for Llama-3.2 (3B$\rightarrow$1B).}
+  \item \todo{A data-budget study showing ... (headline finding).}
+  \item \todo{A top-$k$ analysis showing ... \% of full-KD quality at ... \% of storage.}
+\end{itemize}
+
+% =====================================================================================
+\section{Related Work}
+% Write in week 1 from your reading notes. One subsection per theme; end each with how YOUR work differs.
+
+\subsection{Knowledge Distillation}
+% Hinton et al. soft targets & temperature [hinton2015distilling]; surveys [gou2021knowledge];
+% BERT-era compression [sanh2019distilbert, jiao2020tinybert]; self-distillation [furlanello2018born].
+
+\subsection{Distillation for Large Language Models}
+% Sequence-level KD [kim2016sequence]; reverse KL / MiniLLM [gu2024minillm]; on-policy GKD [agarwal2024gkd];
+% skew KL / DistiLLM [ko2024distillm]; forward vs reverse KL analysis [wu2025rethinking];
+% pruning + distillation at scale [muralidharan2024minitron]; Llama 3.2 1B/3B used logit distillation
+% during pretraining [llama3herd]; survey [xu2024survey].
+
+\subsection{When and Why Distillation Works}
+% Capacity gap [cho2019efficacy, mirzadeh2020improved]; fidelity vs generalisation [stanton2021does];
+% KD as label smoothing / calibration [muller2019label, guo2017calibration];
+% distillation vs supervised learning under compute budgets [busbridge2025distillation].
+% -> RQ2 extends this question to small-scale instruction tuning with a PEFT teacher.
+
+\subsection{Parameter-Efficient Fine-Tuning}
+% Adapters [houlsby2019parameter]; LoRA [hu2022lora]; QLoRA [dettmers2023qlora].
+
+% Closing paragraph: state the gap explicitly and how RQ1--RQ3 address it.
+
+% =====================================================================================
+\section{Method}
+
+\subsection{Teacher: LoRA Fine-Tuning}
+LoRA freezes a pretrained weight matrix $W_0 \in \mathbb{R}^{d \times k}$ and learns a low-rank update
+\begin{equation}
+  W = W_0 + \frac{\alpha}{r} BA, \qquad B \in \mathbb{R}^{d \times r},\; A \in \mathbb{R}^{r \times k},\; r \ll \min(d,k).
+\end{equation}
+% Say which modules (all attention + MLP projections), r=16, alpha=32; adapter merged after training.
+
+\subsection{Student Objectives}
+Let $x$ be the prompt, $y = (y_1,\dots,y_T)$ the reference response, and $R$ the set of response
+positions (prompt tokens are masked). The SFT baseline minimises
+\begin{equation}
+  \mathcal{L}_{\mathrm{SFT}} = -\frac{1}{|R|}\sum_{t \in R} \log p_S(y_t \mid y_{<t}, x).
+\end{equation}
+Word-level KD adds a token-level KL term to the temperature-softened teacher distribution
+$p^{\tau} = \mathrm{softmax}(z/\tau)$:
+\begin{equation}
+  \mathcal{L}_{\mathrm{KD}} = \alpha\,\mathcal{L}_{\mathrm{SFT}}
+  + (1-\alpha)\,\frac{\tau^2}{|R|}\sum_{t \in R}
+  \mathrm{KL}\!\left(p_T^{\tau}(\cdot \mid y_{<t}, x)\,\middle\|\,p_S^{\tau}(\cdot \mid y_{<t}, x)\right).
+\end{equation}
+Sequence-level KD~\cite{kim2016sequence} instead applies $\mathcal{L}_{\mathrm{SFT}}$ to responses
+generated by the teacher.
+
+\subsection{Top-$k$ Teacher Signal}
+Let $\mathcal{V}_k$ be the $k$ most probable tokens under the teacher at position $t$. We renormalise
+\begin{equation}
+  \tilde{p}_T^{(k)}(v) = \frac{p_T(v)}{\sum_{u \in \mathcal{V}_k} p_T(u)} \;\text{ for } v \in \mathcal{V}_k,
+  \qquad 0 \text{ otherwise},
+\end{equation}
+and replace $p_T^{\tau}$ with $\tilde{p}_T^{(k)}$ in the KD term. Storing the teacher signal then costs
+$O(k)$ instead of $O(|\mathcal{V}|)$ per token ($|\mathcal{V}| = 128{,}256$ for Llama~3).
+% Add the storage numbers (full vs top-100) here.
+
+% Figure 1: pipeline diagram (teacher LoRA -> frozen teacher -> student SFT / KD / top-k KD -> eval).
+
+% =====================================================================================
+\section{Experimental Setup}
+% Fill from configs/*.yaml and data/split_stats.json.
+\subsection{Data}
+% databricks-dolly-15k [conover2023dolly]; cleaning (dedup, length <= 512 tokens); stratified split
+% train / 500 val / 500 test; 8 categories; nested subsets for RQ2.
+\subsection{Models and Training}
+% Table I: hyperparameters for T1 / S1 / KD. Hardware, GPU-hours.
+\subsection{Evaluation}
+% ROUGE-L [lin2004rouge] with greedy decoding; lm-evaluation-harness [gao2024lmeval];
+% efficiency metrics; 3 seeds; paired bootstrap significance [koehn2004statistical, dror2018hitchhiker].
+
+\begin{table}[t]
+\centering
+\caption{Training hyperparameters \todo{fill from configs}}
+\begin{tabular}{lccc}
+\toprule
+ & Teacher (T1) & Student SFT (S1) & Student KD (S2) \\
+\midrule
+Base model & Llama-3.2-3B & Llama-3.2-1B & Llama-3.2-1B \\
+Trainable params & \todo{} & \todo{} & \todo{} \\
+Learning rate & $2\times10^{-4}$ & \todo{} & \todo{} \\
+Epochs / eff.\ batch & 3 / 32 & 3 / 32 & 3 / 32 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================================
+\section{Results}
+\begin{table}[t]
+\centering
+\caption{Main results on the Dolly test split (mean $\pm$ std over 3 seeds) \todo{}}
+\begin{tabular}{lcccc}
+\toprule
+Model & Params & ROUGE-L & Tok/s & Mem (GB) \\
+\midrule
+T0: 3B base & 3.2B & \todo{} & \todo{} & \todo{} \\
+T1: 3B + LoRA (teacher) & 3.2B & \todo{} & \todo{} & \todo{} \\
+S0: 1B base & 1.2B & \todo{} & \todo{} & \todo{} \\
+S1: 1B SFT & 1.2B & \todo{} & \todo{} & \todo{} \\
+S2: 1B word-level KD & 1.2B & \todo{} & \todo{} & \todo{} \\
+S3: 1B seq-level KD & 1.2B & \todo{} & \todo{} & \todo{} \\
+\bottomrule
+\end{tabular}
+\end{table}
+% Figure 2 (headline): ROUGE-L vs data fraction, SFT vs KD, with error bars (RQ2).
+% Figure 3: ROUGE-L vs top-k storage (RQ3).
+
+% =====================================================================================
+\section{Analysis}
+% Per-category breakdown; teacher-student agreement (fidelity) [stanton2021does]; calibration (ECE);
+% response length; qualitative examples and error categories.
+
+\section{Limitations}
+% One model family and one dataset; ROUGE-L as a proxy for quality; small scale; compute budget.
+
+\section{Conclusion}
+\todo{Write last.}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

@@ -1,0 +1,27 @@
+# S1 — Student baseline: Llama-3.2-1B (base), full fine-tuning on Dolly, NO distillation.
+# Week 2's distillation configs copy every setting here and change only the loss,
+# so that SFT vs KD differ in exactly one thing.
+run_name: S1_sft_1b
+model_name: meta-llama/Llama-3.2-1B
+method: sft
+peft: none
+
+train_fraction: 1.0
+max_len: 512
+epochs: 3
+learning_rate: 1.0e-5     # placeholder — set to the winner of the week-1 sweep (slurm/sft_lr_sweep.sbatch)
+lr_scheduler: cosine
+warmup_ratio: 0.03
+weight_decay: 0.0
+per_device_train_batch_size: 8
+gradient_accumulation_steps: 4   # effective batch = 32
+per_device_eval_batch_size: 16
+eval_every_steps: 100
+logging_steps: 10
+gradient_checkpointing: true
+
+select_best: false       # students: always use the final checkpoint (equal training steps across methods)
+keep_checkpoints: false
+seed: 42
+report_to: none
+num_workers: 2

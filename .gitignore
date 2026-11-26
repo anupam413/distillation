@@ -1,0 +1,25 @@
+# large / regenerable
+outputs/
+data/*.jsonl
+logs/
+wandb/
+*.safetensors
+*.bin
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# LaTeX build files
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.synctex.gz
+paper/*.pdf
+
+# secrets
+.env
