@@ -21,6 +21,27 @@ paper/*.log
 paper/*.out
 paper/*.synctex.gz
 paper/*.pdf
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.toc
+
+submission
+docs
+results
+tasks
+
+# presentation: npm packages, recordings, the generated script PDF (167 MB, over GitHub's 100 MB limit)
+node_modules/
+*.webm
+*.mp4
+presentation/*.pdf
+
+# editor, Office and OS files (.vscode has absolute paths with your Windows user name)
+.vscode/
+~$*
+Thumbs.db
+desktop.ini
+.DS_Store
 
 # secrets
 .env

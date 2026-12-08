@@ -1,0 +1,43 @@
+{
+  "source": "databricks/databricks-dolly-15k",
+  "n_raw": 15011,
+  "tokenizer": "meta-llama/Llama-3.2-1B",
+  "max_len": 512,
+  "n_val": 500,
+  "n_test": 500,
+  "seed": 42,
+  "dropped_empty": 0,
+  "dropped_duplicate": 200,
+  "dropped_too_long": 951,
+  "n_train": 12860,
+  "categories_train": {
+    "brainstorming": 1618,
+    "classification": 1966,
+    "closed_qa": 1444,
+    "creative_writing": 587,
+    "general_qa": 1906,
+    "information_extraction": 1106,
+    "open_qa": 3398,
+    "summarization": 835
+  },
+  "categories_val": {
+    "brainstorming": 63,
+    "classification": 77,
+    "closed_qa": 56,
+    "creative_writing": 23,
+    "general_qa": 74,
+    "information_extraction": 43,
+    "open_qa": 132,
+    "summarization": 32
+  },
+  "categories_test": {
+    "brainstorming": 63,
+    "classification": 77,
+    "closed_qa": 56,
+    "creative_writing": 23,
+    "general_qa": 74,
+    "information_extraction": 43,
+    "open_qa": 132,
+    "summarization": 32
+  }
+}

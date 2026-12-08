@@ -9,7 +9,7 @@ peft: none
 train_fraction: 1.0
 max_len: 512
 epochs: 3
-learning_rate: 1.0e-5     # placeholder — set to the winner of the week-1 sweep (slurm/sft_lr_sweep.sbatch)
+learning_rate: 1.0e-5     # week-1 sweep winner (val ROUGE-L: 5e-6 33.57 | 1e-5 34.34 | 2e-5 33.54 | 5e-5 33.11)
 lr_scheduler: cosine
 warmup_ratio: 0.03
 weight_decay: 0.0
@@ -20,8 +20,9 @@ eval_every_steps: 100
 logging_steps: 10
 gradient_checkpointing: true
 
-select_best: false       # students: always use the final checkpoint (equal training steps across methods)
+select_by: val_rouge     # keep the epoch with the best validation ROUGE-L; same rule for every method
 keep_checkpoints: false
+save_checkpoints: false  # no ~15 GB mid-run checkpoints (home quota); a killed run restarts from the beginning
 seed: 42
 report_to: none
 num_workers: 2

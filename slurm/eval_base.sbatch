@@ -5,7 +5,7 @@
 #SBATCH --time=02:00:00
 #SBATCH --array=0-1
 #SBATCH --output=logs/%x-%A_%a.out
-# Baselines without any fine-tuning: S0 (1B base) and T0 (3B base), on the validation split.
+# Baselines without any fine-tuning: S0 (1B base) and T0 (3B base), on the validation and test splits.
 # Submit with: bash slurm/submit.sh slurm/eval_base.sbatch
 
 cd "$SLURM_SUBMIT_DIR"
@@ -16,4 +16,6 @@ MODELS=(meta-llama/Llama-3.2-1B meta-llama/Llama-3.2-3B)
 NAMES=(S0_base_1b T0_base_3b)
 i=$SLURM_ARRAY_TASK_ID
 
-python -m src.evaluate --model "${MODELS[$i]}" --name "${NAMES[$i]}" --split val
+for split in val test; do
+    python -m src.evaluate --model "${MODELS[$i]}" --name "${NAMES[$i]}" --split "$split"
+done

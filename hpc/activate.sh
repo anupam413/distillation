@@ -17,6 +17,8 @@ fi
 
 mkdir -p "$HF_HOME" "$KD_OUTPUT_DIR"
 export TOKENIZERS_PARALLELISM=false
+# Less GPU memory fragmentation over long runs (KD peaks at ~31 of 34 GB); results are unchanged.
+export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
 export PYTHONPATH="$_KD_REPO${PYTHONPATH:+:$PYTHONPATH}"
 
 # Inside a SLURM job (compute node): never touch the network, read everything from the cache.

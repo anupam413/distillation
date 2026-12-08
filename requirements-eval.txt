@@ -1,0 +1,4 @@
+# Week 3: general-capability benchmarks (ARC, HellaSwag, PIQA, WinoGrande).
+#   python -m pip install --no-cache-dir -r requirements-eval.txt -c ~/kd/torch-constraint.txt
+lm-eval>=0.4.5
+datasets>=3.0

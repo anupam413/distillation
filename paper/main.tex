@@ -12,16 +12,27 @@
 
 \title{When Does Distillation Pay Off? Data Budget and Teacher-Signal Sparsity in Distilling a LoRA-Tuned Llama-3.2-3B into 1B}
 
-\author{\IEEEauthorblockN{\todo{Your Name}}
-\IEEEauthorblockA{\todo{Department, University}\\
-\todo{email}}}
+\author{\IEEEauthorblockN{{Anupam Wagle}}
+\IEEEauthorblockA{{University of South Dakota, Vermillion, US}\\
+{anupam.wagle@coyotes.usd.edu}}}
 
 \maketitle
 
 \begin{abstract}
-\todo{Write last (week 3), 150--250 words. One sentence each: problem (LLMs are costly to deploy);
-approach (LoRA-tuned 3B teacher distilled into a 1B student on Dolly-15k); research questions
-(data budget, top-$k$ teacher signal); main quantitative finding; what it means for practitioners.}
+Large language models are costly to serve, and small models fine-tuned on limited task data lag behind larger ones.
+We study when knowledge distillation (KD) from a larger fine-tuned model pays off, distilling a LoRA-tuned
+Llama-3.2-3B teacher into a fully fine-tuned Llama-3.2-1B student on Dolly-15k. In a controlled design where only
+the training target differs, we compare supervised fine-tuning (SFT), word-level KD and sequence-level KD at four
+data budgets (10--100\%), and we test how much of the teacher distribution the student needs by keeping only its
+top-$k$ tokens. With three seeds per setting and paired bootstrap tests, both forms of KD improve test ROUGE-L by
+about 1.2 points over SFT on all data (36.4 vs.\ 35.2), closing about three quarters of the gap to the teacher
+(36.9), while the student runs 1.7--2.2$\times$ faster with 2.4$\times$ less memory. Contrary to the common
+expectation that distillation helps most when data is scarce, the gain is roughly constant across a tenfold range
+of data (+1.0 to +1.3), and KD with half of the data is statistically indistinguishable from SFT on all of it. When
+the small dataset is repeated for ten epochs, SFT overfits while KD does not. Truncating the teacher to its top 1,
+10 or 100 tokens, or sharpening it to temperature 1, removes most of the benefit, suggesting that the student
+learns from the softened tail of the teacher distribution. Several validation-split patterns did not replicate on
+the test split, a caution for small-scale distillation studies.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -30,13 +41,36 @@ knowledge distillation, large language models, parameter-efficient fine-tuning, 
 
 % =====================================================================================
 \section{Introduction}
-% Paragraph 1 — Motivation: LLM inference cost; small models are cheaper but weaker.
-% Paragraph 2 — Knowledge distillation as the fix [hinton2015distilling, kim2016sequence, gu2024minillm];
-%               and LoRA as the cheap way to specialise a teacher [hu2022lora].
-% Paragraph 3 — The gap: prior LLM-KD work compares *divergences*; less is known about *when* KD helps
-%               relative to plain SFT for small-scale instruction tuning, and how much of the
-%               teacher's distribution the student actually needs.
-% Paragraph 4 — Research questions:
+Large language models (LLMs) are expensive to serve: their memory footprint and per-token latency grow with their
+size, and many applications cannot afford the largest models. Small open models such as the 1B and 3B parameter
+members of the Llama~3 family~\cite{grattafiori2024llama} make cheap and local deployment possible, but they are weaker, and
+fine-tuning them on task data closes only part of the gap. Task data, in turn, is often limited.
+
+Knowledge distillation (KD) addresses this gap by training a small \emph{student} to imitate a larger
+\emph{teacher}~\cite{hinton2015distilling}. The student can match the teacher's probability distribution over the
+next token (word-level KD) or train on answers that the teacher generates (sequence-level
+KD)~\cite{kim2016sequence}. For LLMs, recent work has mostly proposed new training objectives, such as reverse
+KL~\cite{gu2024minillm}, on-policy distillation~\cite{agarwal2024policy} and skew divergences~\cite{ko2024distillm}.
+A practitioner usually starts one step earlier: there is a base model of each size and some task data, and the
+teacher itself must first be specialised. Parameter-efficient methods such as LoRA~\cite{hu2021lora} make this cheap.
+In our setting, adapting a 3B teacher trains 0.75\% of its parameters.
+
+Three practical questions are less well understood than the choice of objective. First, does distilling from such a
+teacher beat simply fine-tuning the small model on the same data, and by how much? Second, does distillation pay off
+\emph{more} when task data is scarce? This is a common expectation: soft targets act as a regulariser and let a model
+learn from a small fraction of the data~\cite{hinton2015distilling}, and at pretraining scale the advantage of
+distillation over supervised learning shrinks as the student's compute budget grows~\cite{busbridge2025distillation}.
+Third, how much of the teacher's output does the student need? Storing a full distribution over a 128,256-token
+vocabulary for every training token is expensive, so practical pipelines often keep only the teacher's top-$k$
+tokens, which yields a biased training signal~\cite{zaidi2025sparse}.
+
+We answer these questions with a controlled experiment. A LoRA-tuned Llama-3.2-3B teacher is distilled into a fully
+fine-tuned Llama-3.2-1B student on databricks-dolly-15k~\cite{conover2023free}. All students at a given data budget
+share the data, the number of steps, the hyperparameters and the seeds; only the training target differs. Every
+setting is trained with three seeds, differences are tested with paired bootstrap tests corrected for multiple
+comparisons, and the test split was not examined until every design choice had been fixed on the validation split.
+We ask:
+
 \noindent\textbf{RQ1:} At an equal training budget, does logit distillation from a LoRA-tuned teacher
 outperform supervised fine-tuning (SFT) of the student, and which task categories transfer?
 
@@ -46,135 +80,560 @@ training data shrinks (10\%, 25\%, 50\%, 100\%)?
 \noindent\textbf{RQ3:} How much of the teacher's output distribution is needed? We distill from only
 the top-$k$ teacher probabilities ($k \in \{1, 10, 100\}$) and measure quality against storage cost.
 
-% Paragraph 5 — Contributions (fill numbers in week 3):
 \noindent Our contributions are:
 \begin{itemize}
-  \item \todo{A controlled comparison of SFT, word-level KD and sequence-level KD for Llama-3.2 (3B$\rightarrow$1B).}
-  \item \todo{A data-budget study showing ... (headline finding).}
-  \item \todo{A top-$k$ analysis showing ... \% of full-KD quality at ... \% of storage.}
+  \item A controlled comparison of SFT, word-level KD and sequence-level KD for Llama-3.2 (3B$\rightarrow$1B).
+  Both forms of KD improve test ROUGE-L by about 1.2 points with all data and close about three quarters of the
+  gap between the fine-tuned student and the teacher. The gains concentrate in question answering, and the student
+  serves 1.7--2.2$\times$ faster than the teacher with 2.4$\times$ less memory.
+  \item A data-budget study showing that the KD gain is roughly constant, +1.0 to +1.3 ROUGE-L, from 10\% to 100\%
+  of the data, with no detectable trend in either direction, and that KD with half of the data is on par with SFT
+  on all of it. A ten-epoch control shows that KD also prevents the overfitting that SFT suffers on a small,
+  repeated dataset.
+  \item A top-$k$ study showing that keeping only the teacher's top 1, 10 or 100 tokens removes most of KD's
+  benefit, even though top-100 would take over 400 times less storage than the full distribution, and that a
+  sharper teacher ($\tau = 1$) loses the benefit too.
+  \item A report of which validation-split patterns failed to replicate on the test split, as evidence of how
+  fragile one-point effects are at this scale.
 \end{itemize}
+Section~\ref{sec:related} reviews related work, Section~\ref{sec:method} describes the method and
+Section~\ref{sec:setup} the experimental setup. Sections~\ref{sec:results} and~\ref{sec:analysis} present the results
+and their analysis, and Sections~\ref{sec:limitations} and~\ref{sec:conclusion} discuss limitations and conclude.
 
 % =====================================================================================
 \section{Related Work}
-% Write in week 1 from your reading notes. One subsection per theme; end each with how YOUR work differs.
+\label{sec:related}
 
 \subsection{Knowledge Distillation}
-% Hinton et al. soft targets & temperature [hinton2015distilling]; surveys [gou2021knowledge];
-% BERT-era compression [sanh2019distilbert, jiao2020tinybert]; self-distillation [furlanello2018born].
+Hinton~\cite{hinton2015distilling} trains a student on the teacher's output distribution softened by a
+temperature. The relative probabilities of wrong classes (``dark knowledge'') carry information that one-hot labels
+lack, and soft targets regularise training on small datasets. Many variants followed~\cite{gou2021knowledge}. In NLP,
+DistilBERT~\cite{sanh2019distilbert} and TinyBERT~\cite{jiao2020tinybert} compressed BERT with soft targets and
+intermediate representations, and born-again networks~\cite{furlanello2018born} showed that a student of the
+\emph{same} size can surpass its teacher, so the training signal matters beyond model compression. These works
+study classification and encoder models; we study generative decoder models trained on free-text answers.
 
 \subsection{Distillation for Large Language Models}
-% Sequence-level KD [kim2016sequence]; reverse KL / MiniLLM [gu2024minillm]; on-policy GKD [agarwal2024gkd];
-% skew KL / DistiLLM [ko2024distillm]; forward vs reverse KL analysis [wu2025rethinking];
-% pruning + distillation at scale [muralidharan2024minitron]; Llama 3.2 1B/3B used logit distillation
-% during pretraining [llama3herd]; survey [xu2024survey].
+Kim and Rush~\cite{kim2016sequence} distinguished word-level KD, which matches the teacher's next-token distribution,
+from sequence-level KD, which trains on the teacher's generated outputs; both remain standard baselines. For LLMs,
+MiniLLM~\cite{gu2024minillm} argues that the usual forward KL makes the student spread probability over regions the
+teacher considers unlikely, and minimises the reverse KL with a policy-gradient method instead.
+GKD~\cite{agarwal2024policy} trains on sequences sampled from the student to reduce the mismatch between training and
+generation, and DistiLLM~\cite{ko2024distillm} combines a skew KL divergence with student-generated outputs.
+Wu et al.~\cite{wu2025rethinking} revisit the forward/reverse KL distinction for LLMs and propose an adaptive mixture.
+At larger scale, Minitron~\cite{muralidharan2024compact} compresses LLMs by pruning followed by distillation; Xu et
+al.~\cite{xu2024survey} survey the field. MiniLLM and DistiLLM evaluate on Dolly with ROUGE-L, as we do, but they
+compare objectives at one data size. We keep the standard forward-KL and sequence-level objectives fixed and vary
+instead the amount of student data and the part of the teacher signal that is kept. For the latter, Zaidi et
+al.~\cite{zaidi2025sparse} show that top-$k$ truncation gives a biased estimate of the teacher distribution and
+propose sampling-based sparse targets; we measure how much the truncated variant costs against both full KD and SFT.
 
 \subsection{When and Why Distillation Works}
-% Capacity gap [cho2019efficacy, mirzadeh2020improved]; fidelity vs generalisation [stanton2021does];
-% KD as label smoothing / calibration [muller2019label, guo2017calibration];
-% distillation vs supervised learning under compute budgets [busbridge2025distillation].
-% -> RQ2 extends this question to small-scale instruction tuning with a PEFT teacher.
+Distillation does not always help. Larger, more accurate teachers are not necessarily better
+teachers~\cite{cho2019efficacy}, and a large capacity gap can be bridged by an intermediate ``teacher
+assistant''~\cite{mirzadeh2020improved}. Stanton et al.~\cite{stanton2021does} find that students often match their
+teachers poorly even when distillation improves generalisation. Soft targets relate to label smoothing, which helps
+calibration~\cite{guo2017calibration} but can erase the information that distillation relies
+on~\cite{muller2019does}. Closest to our RQ2, Busbridge et al.~\cite{busbridge2025distillation} derive scaling laws
+for distillation in pretraining and find that it beats supervised learning only up to a compute level that grows
+with student size. We ask the analogous question for small-scale instruction tuning, where the variable is the
+amount of task data and the teacher is a parameter-efficiently tuned model of moderate size.
 
 \subsection{Parameter-Efficient Fine-Tuning}
-% Adapters [houlsby2019parameter]; LoRA [hu2022lora]; QLoRA [dettmers2023qlora].
+Adapters~\cite{houlsby2019parameter} insert small trainable modules into a frozen network, and
+LoRA~\cite{hu2021lora} learns low-rank updates to the weight matrices that can be merged into them after training,
+adding no inference cost. QLoRA~\cite{dettmers2023qlora} further quantises the frozen base model to fine-tune very
+large models on a single GPU. We use LoRA to specialise the teacher cheaply. Whether a teacher adapted this way is a
+good enough teacher for a fully fine-tuned student is part of what RQ1 tests.
 
-% Closing paragraph: state the gap explicitly and how RQ1--RQ3 address it.
+In summary, prior LLM-distillation work mainly asks \emph{which objective} to use. We ask \emph{when} the standard
+objectives pay off: against a carefully matched SFT baseline (RQ1), as the student's data shrinks (RQ2), and as the
+teacher signal is truncated (RQ3).
 
 % =====================================================================================
 \section{Method}
+\label{sec:method}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/pipeline.pdf}
+\caption{Overview. A LoRA-tuned 3B teacher is trained once on all data and frozen. For each data budget, three
+1B students are trained from the same initialisation, on the same prompts, for the same number of steps and with the
+same settings and seeds; they differ only in the training target: the reference answer (SFT), the teacher's token
+distributions (word-level KD, optionally truncated to the top-$k$ tokens), or the teacher's own answers (SeqKD).
+Every model keeps its best epoch by validation ROUGE-L and is reported on the test split.}
+\label{fig:pipeline}
+\end{figure*}
+
+Fig.~\ref{fig:pipeline} summarises the approach. A Llama-3.2-3B teacher is fine-tuned once with LoRA on the full
+training set and then frozen. Llama-3.2-1B students start from the base checkpoint and are trained with one of three
+objectives: supervised fine-tuning (SFT) on the reference answers, word-level knowledge distillation (KD) from the
+teacher's token distributions, or sequence-level KD (SeqKD) on answers generated by the teacher. Teacher and student
+share the Llama~3 tokenizer, so their output distributions are defined over the same vocabulary of
+$|\mathcal{V}| = 128{,}256$ tokens and can be compared position by position. At a given data budget, all students see
+the same prompts in the same order, for the same number of optimizer steps, with the same hyperparameters and seeds;
+only the training target differs. The teacher always uses all training data while the student's share varies
+(Section~\ref{sec:budget}). This mirrors a common practical situation: a larger model is already available, but
+little task data exists for the small one.
+
+\subsection{Prompt Format and Training Signal}
+The models are base (not instruction-tuned) checkpoints without a chat template, so every model uses the same
+plain-text, Alpaca-style template~\cite{taori2023stanford}: a fixed preamble, the instruction, the optional context
+passage (omitted when empty), and a ``\texttt{\#\#\# Response:}'' header followed by the answer. Let $x$ be the
+prompt, $y = (y_1, \dots, y_T)$ the answer followed by an end-of-sequence token, and $R$ the set of answer positions.
+All losses are computed on answer positions only; prompt tokens are masked. In training, the per-token losses are
+averaged over all answer tokens of an effective batch of 32 sequences.
 
 \subsection{Teacher: LoRA Fine-Tuning}
-LoRA freezes a pretrained weight matrix $W_0 \in \mathbb{R}^{d \times k}$ and learns a low-rank update
+LoRA~\cite{hu2021lora} freezes each pretrained weight matrix $W_0 \in \mathbb{R}^{d \times k}$ and learns a
+low-rank update,
 \begin{equation}
-  W = W_0 + \frac{\alpha}{r} BA, \qquad B \in \mathbb{R}^{d \times r},\; A \in \mathbb{R}^{r \times k},\; r \ll \min(d,k).
+  W = W_0 + \frac{s}{r} BA, \qquad B \in \mathbb{R}^{d \times r},\; A \in \mathbb{R}^{r \times k},\; r \ll \min(d,k),
 \end{equation}
-% Say which modules (all attention + MLP projections), r=16, alpha=32; adapter merged after training.
+where $s$ is a fixed scale. We use rank $r = 16$, scale $s = 32$ and dropout $0.05$ on all attention and MLP
+projections (query, key, value, output, gate, up and down) of Llama-3.2-3B, which trains 24.3M parameters (0.75\%
+of the model). The teacher is trained with the SFT objective of Eq.~\eqref{eq:sft} on the full training set. After
+training, the adapter is merged into the base weights, so the teacher used for distillation and evaluation is an
+ordinary 3.2B-parameter model without adapter overhead.
 
 \subsection{Student Objectives}
-Let $x$ be the prompt, $y = (y_1,\dots,y_T)$ the reference response, and $R$ the set of response
-positions (prompt tokens are masked). The SFT baseline minimises
+\textit{Supervised fine-tuning (SFT).} The baseline minimises the cross-entropy of the reference answer:
 \begin{equation}
   \mathcal{L}_{\mathrm{SFT}} = -\frac{1}{|R|}\sum_{t \in R} \log p_S(y_t \mid y_{<t}, x).
+  \label{eq:sft}
 \end{equation}
-Word-level KD adds a token-level KL term to the temperature-softened teacher distribution
-$p^{\tau} = \mathrm{softmax}(z/\tau)$:
+
+\textit{Word-level KD.} Let $z_T$ and $z_S$ be the teacher's and the student's logits at a position, and
+$p^{\tau} = \mathrm{softmax}(z/\tau)$ the corresponding distribution softened by a temperature $\tau$. Word-level
+KD~\cite{hinton2015distilling, kim2016sequence} adds, at every answer position, the forward KL divergence from the
+softened teacher to the softened student, with both models reading the same reference prefix:
 \begin{equation}
-  \mathcal{L}_{\mathrm{KD}} = \alpha\,\mathcal{L}_{\mathrm{SFT}}
-  + (1-\alpha)\,\frac{\tau^2}{|R|}\sum_{t \in R}
+  \mathcal{L}_{\mathrm{KD}} = (1-\alpha)\,\mathcal{L}_{\mathrm{SFT}}
+  + \alpha\,\frac{\tau^2}{|R|}\sum_{t \in R}
   \mathrm{KL}\!\left(p_T^{\tau}(\cdot \mid y_{<t}, x)\,\middle\|\,p_S^{\tau}(\cdot \mid y_{<t}, x)\right).
+  \label{eq:kd}
 \end{equation}
-Sequence-level KD~\cite{kim2016sequence} instead applies $\mathcal{L}_{\mathrm{SFT}}$ to responses
-generated by the teacher.
+Here $\alpha$ weights the distillation term, and the factor $\tau^2$ keeps its gradient magnitude comparable across
+temperatures~\cite{hinton2015distilling}; the cross-entropy term uses the unsoftened student distribution. We use
+the forward KL because it is the standard objective; alternatives such as reverse KL~\cite{gu2024minillm} and skew
+KL~\cite{ko2024distillm} are outside the scope of this study. The teacher's distributions are computed online at
+every training step, with the teacher frozen. We set $\alpha = 0.5$ and $\tau = 2$, the best of a four-run sweep over
+$\alpha \in \{0.5, 1\}$ and $\tau \in \{1, 2\}$ on the validation set (25\% of the data, one seed).
+
+Fitting the 3B teacher next to full fine-tuning of the 1B student on one 32\,GB GPU needs care: the two models'
+weights and the student's gradients and optimizer state already take about 26\,GB, which leaves little room for
+full-vocabulary logit tensors of both models. We therefore run each model's transformer once per batch and build
+logits only at answer positions, in chunks of 256 positions that are recomputed during the backward pass instead of
+being stored. This changes memory use but not the loss: on test batches it matched a direct full-logit
+implementation to within $10^{-7}$, and peak memory on the 128 longest training examples was 31.2\,GB.
+
+\textit{Sequence-level KD.} SeqKD~\cite{kim2016sequence} replaces each reference answer with the teacher's own
+answer and trains the student with Eq.~\eqref{eq:sft}. The teacher answers all 12,860 training prompts with greedy
+decoding and at most 256 new tokens. Answers that reach this limit are almost always repetition loops, and a
+student trained on them would learn to loop. We therefore keep the reference answer whenever the teacher's answer is
+empty or at least 248 tokens long (within 8 tokens of the limit). This applies to 656 prompts (5.1\%); none of the
+answers was empty. Because only the targets change, SeqKD uses exactly the same prompts and number of steps as SFT
+and KD.
 
 \subsection{Top-$k$ Teacher Signal}
-Let $\mathcal{V}_k$ be the $k$ most probable tokens under the teacher at position $t$. We renormalise
+\label{sec:topk-method}
+When the teacher is expensive to run, its outputs can be computed once and stored, but a full distribution costs
+$|\mathcal{V}|$ values per token, about 250\,KB at 16-bit precision. A common shortcut keeps only the teacher's
+$k$ most probable tokens. Zaidi et al.~\cite{zaidi2025sparse} argue that such truncated targets give a biased
+estimate of the teacher distribution and propose sampling the stored tokens instead; we study the truncated variant
+because it is the simplest and the most widely used. Let $\mathcal{V}_k$ be the $k$ most probable tokens under the
+teacher at a position. We renormalise the softened teacher over them,
 \begin{equation}
-  \tilde{p}_T^{(k)}(v) = \frac{p_T(v)}{\sum_{u \in \mathcal{V}_k} p_T(u)} \;\text{ for } v \in \mathcal{V}_k,
-  \qquad 0 \text{ otherwise},
+  \tilde{p}_T^{(k)}(v) = \frac{p_T^{\tau}(v)}{m_k}, \quad v \in \mathcal{V}_k, \qquad
+  m_k = \sum_{u \in \mathcal{V}_k} p_T^{\tau}(u),
 \end{equation}
-and replace $p_T^{\tau}$ with $\tilde{p}_T^{(k)}$ in the KD term. Storing the teacher signal then costs
-$O(k)$ instead of $O(|\mathcal{V}|)$ per token ($|\mathcal{V}| = 128{,}256$ for Llama~3).
-% Add the storage numbers (full vs top-100) here.
+and replace the KL term of Eq.~\eqref{eq:kd} at each position by
+\begin{equation}
+  \sum_{v \in \mathcal{V}_k} \tilde{p}_T^{(k)}(v)\,\bigl(\log \tilde{p}_T^{(k)}(v) - \log p_S^{\tau}(v)\bigr),
+\end{equation}
+where $p_S^{\tau}$ is the student's full-vocabulary softmax, which is not renormalised. The quantity $m_k$ is the
+share of the softened teacher probability that the top-$k$ tokens keep; we record it during training. For $k = 1$
+the term reduces to $-\log p_S^{\tau}(\hat{y}_t)$, where $\hat{y}_t$ is the teacher's most likely token: a hard label
+rather than a distribution. We use $k \in \{1, 10, 100\}$. Stored as 16-bit probabilities with 32-bit token ids,
+this costs 6, 60 and 600 bytes per token. Our runs compute the teacher online, so these storage figures are
+computed, not measured.
 
-% Figure 1: pipeline diagram (teacher LoRA -> frozen teacher -> student SFT / KD / top-k KD -> eval).
+\subsection{Data Budgets and Model Selection}
+\label{sec:budget}
+For RQ2, the training set is shuffled once with a fixed seed and the first 10\%, 25\%, 50\% and 100\% of it form
+nested subsets of 1,286, 3,215, 6,430 and 12,860 examples, so each smaller budget is contained in every larger one.
+Every student trains for three epochs on its subset, so smaller budgets also take fewer optimizer steps (from 123 to
+1,206); Section~\ref{sec:analysis} reports a control with ten epochs at 10\% of the data. The teacher is the same at
+every budget.
+
+In preliminary runs, validation loss rose after the first epoch while validation ROUGE-L did not follow it, so the
+loss is a poor guide to answer quality. After every epoch, we therefore generate answers to the 500 validation
+prompts and keep the epoch with the highest validation ROUGE-L, as MiniLLM does for its baselines~\cite{gu2024minillm}.
+The same rule applies to every model, including the teacher. The validation split is used only for this selection
+and for the $\alpha$/$\tau$ sweep; all reported results come from the held-out test split.
 
 % =====================================================================================
 \section{Experimental Setup}
-% Fill from configs/*.yaml and data/split_stats.json.
+\label{sec:setup}
+
 \subsection{Data}
-% databricks-dolly-15k [conover2023dolly]; cleaning (dedup, length <= 512 tokens); stratified split
-% train / 500 val / 500 test; 8 categories; nested subsets for RQ2.
+We use databricks-dolly-15k~\cite{conover2023free}, about 15,000 instruction--answer pairs written by Databricks
+employees in eight task categories: brainstorming, classification, closed QA, creative writing, general QA,
+information extraction, open QA and summarization. We strip surrounding whitespace and drop 200 duplicate
+(instruction, context) pairs, compared case-insensitively, so that no prompt can appear in both the training and the
+test data. We also drop the 951 examples whose prompt, answer and end-of-sequence token exceed 512 tokens under the
+Llama~3 tokenizer. From the remaining 13,860 examples we hold out 500 for validation and 500 for testing, stratified
+by category so that both splits keep the category proportions of the data (Table~\ref{tab:cat} lists the test
+counts); the other 12,860 form the training set. The validation and test splits are the same in every experiment.
+The data budgets of RQ2 are nested prefixes of the shuffled training set (Section~\ref{sec:budget}).
+
 \subsection{Models and Training}
-% Table I: hyperparameters for T1 / S1 / KD. Hardware, GPU-hours.
+The teacher is Llama-3.2-3B and the student Llama-3.2-1B~\cite{grattafiori2024llama}, both base (pretrained) checkpoints.
+Table~\ref{tab:hyper} lists all settings. Students are fully fine-tuned with AdamW at a learning rate of
+$1\times10^{-5}$, a cosine schedule with 3\% warm-up, an effective batch of 32 sequences (4 per step, 8 accumulation
+steps), sequences of at most 512 tokens and three epochs, using fp32 master weights with fp16 mixed precision and
+gradient checkpointing. The learning rate was chosen from $\{5\times10^{-6}, 1\times10^{-5}, 2\times10^{-5},
+5\times10^{-5}\}$ for SFT on all data (validation ROUGE-L between 33.1 and 34.3) and is reused unchanged for KD and
+SeqKD. Any advantage from tuning therefore lies with the baseline; distillation received only the $\alpha$/$\tau$
+sweep of Section~\ref{sec:method}. The teacher uses a learning rate of $2\times10^{-4}$, a common choice for LoRA,
+with the same schedule, batch size and number of epochs; model selection kept its third epoch (validation ROUGE-L
+37.83).
+
+Every student configuration is trained with three seeds (42, 43 and 44). The data subsets are fixed and every
+student starts from the same pretrained weights, so the seed mainly changes the order in which training examples are
+seen. The teacher is trained once. The main grid has 36 student runs (three methods, four budgets, three seeds), the
+top-$k$ study 9 ($k \in \{1, 10, 100\}$ at 25\% of the data) and the controls 15 (full and top-10 KD at $\tau = 1$,
+and all three methods for ten epochs at 10\% of the data). Each run uses one NVIDIA V100 GPU with 32\,GB of memory;
+the V100 has no bfloat16 support, hence fp16. All training runs, including tuning and preliminary runs, took about
+37 GPU-hours including the per-epoch validation, plus about 3 GPU-hours of evaluation. We use PyTorch 2.7.1,
+Transformers 4.57.6 and PEFT 0.22.0.
+
 \subsection{Evaluation}
-% ROUGE-L [lin2004rouge] with greedy decoding; lm-evaluation-harness [gao2024lmeval];
-% efficiency metrics; 3 seeds; paired bootstrap significance [koehn2004statistical, dror2018hitchhiker].
+\textit{Generation.} Every model answers with greedy decoding and at most 256 new tokens, using the prompt template
+of Section~\ref{sec:method}.\footnote{Greedy decoding must be requested explicitly in recent versions of
+Transformers: from version 4.50, \texttt{generate()} replaces default decoding settings with the sampling defaults
+saved with a fine-tuned model (temperature 0.6 and top-$p$ 0.9 for Llama-3.2), which would make the evaluation of
+saved students stochastic. We pass \texttt{use\_model\_defaults=False}. The student learning-rate sweep was scored
+before this fix (Section~\ref{sec:limitations}).} Base models often continue with a new
+``\texttt{\#\#\# Instruction:}'' block, so every output is cut at its first ``\texttt{\#\#\#}'' and stripped. The same
+template, decoding and post-processing are applied to every model.
+
+\textit{Metrics.} We report ROUGE-L F1~\cite{lin2004rouge} between the generated and the reference answer, with
+Porter stemming, multiplied by 100 and averaged over the 500 test examples, overall and per category. We also report
+the share of \emph{unfinished} answers, which reach the 256-token limit and are almost always repetition loops, and
+the average answer length in words. As reference points we evaluate the 1B and 3B base models without fine-tuning,
+with the same template and decoding.
+
+\textit{Statistical testing.} With 500 test examples and differences of about one ROUGE-L point, noise matters.
+For each comparison, we average every test example's ROUGE-L over the seeds of a configuration and run a paired
+bootstrap over examples~\cite{koehn2004statistical, dror2018hitchhiker} with 10,000 resamples. We report the mean
+difference, its 95\% percentile interval and a two-sided $p$-value (twice the smaller share of resampled means on
+either side of zero). Related comparisons form a family, for example the four data budgets for one method or the
+three top-$k$ sizes, and $p$-values are Holm-corrected within each family~\cite{holm1979simple}; we call a difference
+significant when its corrected $p$ is below 0.05. The bootstrap treats the trained models as fixed and measures
+variation across test examples; variation across training runs is shown separately as the standard deviation over
+seeds. All design choices, including $\alpha$, $\tau$ and the control experiments, were fixed on the validation split
+before any test result was examined.
+
+\textit{Efficiency.} Inference speed is measured on one V100 in fp16 with greedy decoding and a key--value cache,
+generating exactly 128 tokens per prompt (the end-of-sequence token is suppressed) so that answer length does not
+affect the measurement. We time eight batches of validation prompts after one warm-up batch, at batch size 1 (a
+single request) and 32 (throughput), and report generated tokens per second and peak GPU memory. A trained student
+has the architecture of Llama-3.2-1B and the merged teacher that of Llama-3.2-3B, so measuring these two models
+suffices. Training cost is the wall-clock time of each run from its logs, excluding the per-epoch validation
+generation.
 
 \begin{table}[t]
 \centering
-\caption{Training hyperparameters \todo{fill from configs}}
-\begin{tabular}{lccc}
-\toprule
- & Teacher (T1) & Student SFT (S1) & Student KD (S2) \\
-\midrule
-Base model & Llama-3.2-3B & Llama-3.2-1B & Llama-3.2-1B \\
-Trainable params & \todo{} & \todo{} & \todo{} \\
-Learning rate & $2\times10^{-4}$ & \todo{} & \todo{} \\
-Epochs / eff.\ batch & 3 / 32 & 3 / 32 & 3 / 32 \\
-\bottomrule
-\end{tabular}
+\caption{Training settings. SFT, KD and SeqKD students share every setting except the loss.}
+\label{tab:hyper}
+\resizebox{\columnwidth}{!}{\input{tables/hyperparams}}
 \end{table}
 
 % =====================================================================================
 \section{Results}
+\label{sec:results}
+% Every number below is in paper/numbers_test.md (regenerate: python -m src.report).
+
+\subsection{RQ1: Distillation vs.\ Fine-Tuning}
+Table~\ref{tab:main} gives the main results on the test split. Fine-tuning itself matters most: the base 1B model
+scores 20.97 ROUGE-L, largely because it rarely stops (82\% of its answers run to the token limit), and SFT on all
+data raises this to 35.20. Distillation adds about 1.2 points on top: word-level KD reaches 36.39 (+1.19, 95\%
+interval [+0.15, +2.22], $p = 0.026$) and SeqKD 36.42 (+1.22, [$-0.02$, +2.46], $p = 0.053$). After Holm correction
+over the three comparisons at full data, neither is significant on its own ($p = 0.079$ and $0.107$); the
+replication of the gain across data budgets in RQ2 is stronger evidence that it is real. The two forms of KD are
+indistinguishable from each other ($-0.03$, $p = 0.96$).
+
+The teacher scores 36.85, so the distilled students close about three quarters of the gap between SFT and the
+teacher (72\% for KD, 74\% for SeqKD). The remaining difference between teacher and KD student (+0.46, $p = 0.51$)
+is not significant. The student is also much cheaper to run: it generates 62 tokens per second for a single request
+against the teacher's 36 (1.7$\times$), 1,292 against 580 at batch size 32 (2.2$\times$), and needs 3.8 instead of
+8.9\,GB of GPU memory (2.4$\times$). The single-request speed-up is smaller than the 2.6$\times$ parameter ratio
+because decoding one sequence at a time is partly bound by per-step overhead rather than by computation. The
+distilled student thus keeps 98.8\% of the teacher's ROUGE-L at well under half its serving cost.
+
+Table~\ref{tab:cat} breaks the comparison down by category. The gain over SFT concentrates in question answering:
+general QA (+2.8, significant after Holm correction over the eight categories) and closed QA (+2.9, $p = 0.028$
+before correction), with a smaller positive difference in open QA (+1.3, $p = 0.27$). For brainstorming,
+classification and creative writing the difference is essentially zero. These are the open-ended categories where
+ROUGE-L against a single reference is least informative, and classification, where SFT already does well. Each
+category has only 23 to 132 test examples, so the per-category intervals are wide.
+
 \begin{table}[t]
 \centering
-\caption{Main results on the Dolly test split (mean $\pm$ std over 3 seeds) \todo{}}
-\begin{tabular}{lcccc}
-\toprule
-Model & Params & ROUGE-L & Tok/s & Mem (GB) \\
-\midrule
-T0: 3B base & 3.2B & \todo{} & \todo{} & \todo{} \\
-T1: 3B + LoRA (teacher) & 3.2B & \todo{} & \todo{} & \todo{} \\
-S0: 1B base & 1.2B & \todo{} & \todo{} & \todo{} \\
-S1: 1B SFT & 1.2B & \todo{} & \todo{} & \todo{} \\
-S2: 1B word-level KD & 1.2B & \todo{} & \todo{} & \todo{} \\
-S3: 1B seq-level KD & 1.2B & \todo{} & \todo{} & \todo{} \\
-\bottomrule
-\end{tabular}
+\caption{Test ROUGE-L (500 examples). Students: mean{\scriptsize$\pm$SD} over 3 seeds, trained on all data.
+Unfin.: answers that hit the 256-token limit. Speed: generated tokens per second on one V100 (fp16, greedy,
+exactly 128 new tokens per prompt) at batch size 1 and 32; Mem: peak GPU memory at batch size 32.
+A trained student has the speed of the 1B base model, and the merged teacher that of the 3B base model.}
+\label{tab:main}
+\resizebox{\columnwidth}{!}{\input{tables/main_results}}
 \end{table}
-% Figure 2 (headline): ROUGE-L vs data fraction, SFT vs KD, with error bars (RQ2).
-% Figure 3: ROUGE-L vs top-k storage (RQ3).
+
+\begin{table}[t]
+\centering
+\caption{Test ROUGE-L per Dolly category, students trained on all data (mean over 3 seeds).
+Last column: paired bootstrap difference with 95\% interval; $^{*}$: significant after Holm correction over the 8 categories.}
+\label{tab:cat}
+\resizebox{\columnwidth}{!}{\input{tables/categories}}
+\end{table}
+
+\subsection{RQ2: Data Budget}
+Fig.~\ref{fig:rq2} and Table~\ref{tab:rq2} show the results for the four data budgets. SFT improves steadily but
+modestly with data, from 32.45 at 10\% to 35.20 at 100\%: a tenfold increase in data buys 2.75 points. This is in line
+with the view that instruction tuning mostly teaches format and style, which a small dataset already
+conveys~\cite{zhou2023lima}. Word-level KD beats SFT at every budget by a similar margin: +1.29, +1.01, +1.12 and
++1.19 points at 10\%, 25\%, 50\% and 100\% of the data. Each of these differences has an unadjusted $p$ between 0.007
+and 0.048; after Holm correction over the four budgets, the 10\% difference remains significant ($p = 0.027$) and the
+others reach $p = 0.076$. The sign and the size of the gain repeat at all four budgets, with twelve separately
+trained KD students. SeqKD behaves similarly (+0.55 to +1.22), and KD and SeqKD do not differ significantly at any
+budget.
+
+The gain does not change detectably with the amount of data. We test this directly with a paired interaction: the KD
+gain at 100\% of the data minus the gain at 10\% is $-0.11$ points (95\% interval [$-1.44$, +1.19], $p = 0.87$), and
+the same quantity for SeqKD is +0.03 ([$-1.57$, +1.63]). The data therefore do not support the expectation that
+distillation helps most when data is scarce, nor the opposite. Seen from the other side, distillation is worth a
+large amount of data: KD with 50\% of the data is statistically indistinguishable from SFT with all of it ($-0.05$,
+[$-1.21$, +1.11]), and KD with 25\% is within $0.65$ points ($p = 0.31$). The intervals are wide, so these results
+show that no large difference exists, not that the two are equivalent.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/rq2_data_budget.pdf}
+\caption{(a) Test ROUGE-L against the student's share of the training data (mean $\pm$ SD over 3 seeds; the teacher
+always uses all data). (b) Gain over SFT at the same budget, with paired-bootstrap 95\% intervals; filled markers
+are significant after Holm correction over the four budgets.}
+\label{fig:rq2}
+\end{figure}
+
+\begin{table*}[t]
+\centering
+\caption{Test ROUGE-L by data budget (mean{\scriptsize$\pm$SD} over 3 seeds) and the gain of each distillation
+method over SFT with its paired-bootstrap 95\% interval. $^{*}$: significant after Holm correction over the four budgets.}
+\label{tab:rq2}
+\input{tables/rq2_budget}
+\end{table*}
+
+\subsection{RQ3: How Much of the Teacher Distribution Is Needed}
+Fig.~\ref{fig:rq3} and Table~\ref{tab:rq3} show the top-$k$ study, run at 25\% of the data. With the full softened
+distribution ($\tau = 2$), KD reaches 34.55, one point above SFT (33.55). Every truncated signal falls back to
+roughly the SFT level: top-1 33.63, top-10 33.33 and top-100 33.77, all within 0.25 points of SFT. Compared with
+full KD, the losses are $-0.92$, $-1.22$ and $-0.78$ points (unadjusted $p = 0.11$, $0.018$ and $0.055$); after Holm
+correction over the three sizes, none is individually significant (smallest corrected $p = 0.054$). The pattern,
+however, is consistent: none of the truncated variants keeps more than about a fifth of the full-KD gain, although
+top-100 would take over 400 times less storage than the full distribution. The recorded mass explains why
+truncation discards so much: at $\tau = 2$, the top 1, 10 and 100 tokens hold only 23\%, 35\% and 47\% of the
+teacher's probability, so most of the softened distribution lies in a long tail.
+
+The temperature control separates truncation from softening. At $\tau = 1$, the top 10 tokens hold 93\% of the
+teacher's probability, and top-10 KD comes close to full KD at the same temperature ($-0.38$, $p = 0.084$). Full KD
+at $\tau = 1$, however, is itself no better than SFT (33.50 vs.\ 33.55) and is worse than full KD at $\tau = 2$
+($-1.05$, [$-1.96$, $-0.15$], $p = 0.019$; $0.058$ after Holm correction over the three control comparisons). In this
+setting, the benefit of KD thus appears to require the full, softened distribution, including the tail that
+truncation removes. This is consistent with the ``dark knowledge'' view of distillation~\cite{hinton2015distilling}
+and with the bias of top-$k$ targets~\cite{zaidi2025sparse}. We word this as consistent with rather than as shown,
+because the individual differences do not survive correction, and the difference between a significant and a
+non-significant gap is not itself necessarily significant~\cite{gelman2006difference}: the change in the top-10 gap
+between $\tau = 2$ and $\tau = 1$ (+0.84, $p = 0.12$) is not.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/rq3_topk.pdf}
+\caption{Distilling from only the teacher's top-$k$ tokens (25\% data, test ROUGE-L, mean $\pm$ SD over 3 seeds).
+Below each label: share of the temperature-softened teacher probability that the top-$k$ tokens hold.
+Dashed line: SFT with the same data.}
+\label{fig:rq3}
+\end{figure}
+
+\begin{table*}[t]
+\centering
+\caption{Top-$k$ teacher signal at 25\% data. Mass kept: teacher probability held by the top-$k$ tokens at the
+training temperature. Storage: per answer token if the teacher signal were precomputed (fp16 probabilities, plus
+int32 token ids for top-$k$). Differences: paired bootstrap with 95\% interval; none is significant after Holm correction.}
+\label{tab:rq3}
+\input{tables/rq3_topk}
+\end{table*}
 
 % =====================================================================================
 \section{Analysis}
-% Per-category breakdown; teacher-student agreement (fidelity) [stanton2021does]; calibration (ECE);
-% response length; qualitative examples and error categories.
+\label{sec:analysis}
+
+\subsection{Training Length on Small Data}
+With 10\% of the data, three epochs amount to only 123 optimizer steps, so a small KD gain could reflect too few
+steps rather than too little data. We therefore trained all three methods for ten epochs at 10\% of the data
+(Fig.~\ref{fig:epochs}). The curves differ in shape. SFT reaches its best validation score after the second epoch
+(31.9) and then declines to about 30.0 by the tenth, a clear sign of overfitting to the 1,286 training examples. KD
+rises to about 33.5 by the third epoch and stays there, and SeqKD improves slowly to about 33.2. The teacher's targets
+thus act as a regulariser, as Hinton observed for soft targets on small data~\cite{hinton2015distilling}. On
+the test split, with each run's best epoch, KD beats SFT by +1.62 points ([+0.61, +2.66], $p < 0.001$) and SeqKD by
++1.07 ($p = 0.047$) when both train for ten epochs. Neither KD nor SFT improves on its own three-epoch result,
+however: comparing each method at its best length, KD with ten epochs beats SFT with three by +1.12 ($p = 0.036$
+before correction), about the same as the +1.29 of the main grid. Longer training on small data therefore does not
+unlock a larger distillation gain; it mainly hurts SFT. One caveat: the cosine schedule spans all ten epochs, so the
+learning rate at each epoch differs from the three-epoch runs, and the control is not a pure test of the number of
+steps.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/epochs_10pct.pdf}
+\caption{Validation ROUGE-L after each epoch when training on 10\% of the data for 10 epochs
+(mean $\pm$ SD over 3 seeds). The cosine learning-rate schedule spans all ten epochs.}
+\label{fig:epochs}
+\end{figure}
+
+\subsection{Why Is the Gain Constant?}
+A constant absolute gain hides a changing relative one. The gap between the teacher and the SFT student shrinks as
+the student's data grows, from 4.4 points at 10\% to 1.65 at 100\%, so the same gain of about 1.2 points closes 30\%
+of the gap at 10\% and 25\%, 40\% at 50\%, and 72\% at 100\%. In other words, the distilled student falls further
+behind the teacher when it has less data of its own, even though the teacher, trained on all data, is the same at
+every budget. Two explanations are compatible with our results. The first is that the student mostly learns from
+the teacher \emph{at the positions it is trained on}: word-level KD supervises the teacher's distribution only along
+the reference answers of the student's own subset, so a smaller subset also means less teacher signal. The second is
+capacity: the 1B student may absorb only a bounded amount of the teacher's behaviour from a fixed number of passes.
+Distilling on additional unlabelled prompts, or on teacher-generated answers to new prompts, would separate the two;
+we leave this to future work.
+
+\subsection{Answer Length and Repetition}
+The methods differ in how their answers end. SFT students leave 4.5--5.9\% of test answers unfinished, that is,
+still running at the 256-token limit, which nearly always means a repetition loop. Word-level KD students do so
+slightly more often (5.6--8.1\%), and SeqKD students much less often (1.5--3.1\%), even less often than the
+teacher (4.2\%), presumably because their targets contain no unfinished answers.
+SeqKD answers are also shorter (39--42 words, against 44--49 for SFT and KD and 48 for the references). The
+tuning runs suggest that the loop rate grows with the weight of the KL term: on the validation split at 25\% of the
+data, it was 5.8\% for SFT and 5.6--6.2\% for KD with $\alpha = 0.5$, but 11--15\% with $\alpha = 1$, where the
+reference answers no longer contribute to the loss. This is
+consistent with the argument that forward KL pushes the student to put probability on continuations that the teacher
+considers unlikely~\cite{gu2024minillm}. Truncated teacher signals raise the loop rate further (8.7--10.6\% for
+top-$k$ at $\tau = 2$, against 6.3\% for full KD and 5.0\% for SFT at the same budget) and lengthen the answers
+(52--54 words, against 48 for full KD). One
+possible explanation is that renormalising the top-$k$ tokens makes the targets overconfident, in line with the
+poorer calibration reported for top-$k$ distillation~\cite{zaidi2025sparse}.
+
+\subsection{What ROUGE-L Rewards}
+Table~\ref{tab:examples} shows two test examples where KD gains over SFT. In the first, the SFT student calls a
+clearly negative sentence positive, as it does with two of its three seeds; all three KD students answer correctly.
+In the second, the KD student reproduces the teacher's answer word for word, while the SFT student answers from the
+wrong sentence of the context. Among the examples with the largest gains, however, there are also cases where both
+answers are correct and KD merely matches the reference wording more closely (for instance ``typically harvested''
+against ``usually harvested''). ROUGE-L credits both kinds of gain equally. It also penalises correct but verbose
+answers: the teacher's correct answer to the first example scores only 8.0. Part of the measured gain may therefore
+reflect phrasing that the teacher learned from the same references rather than better answers, which a human or
+model-based evaluation would be needed to separate.
+
+\begin{table}[t]
+\centering
+\caption{Two test examples where KD improves on SFT (students trained on all data, seed 42; ROUGE-L in parentheses).}
+\label{tab:examples}
+\footnotesize
+\begin{tabular}{@{}p{0.16\columnwidth}p{0.80\columnwidth}@{}}
+\toprule
+\multicolumn{2}{@{}p{0.97\columnwidth}@{}}{\textit{General QA.} ``Classify the overall sentiment of this piece of
+text as either positive or negative: The little girl really wanted to buy that beautiful dress but her mom did not
+have enough money.''} \\
+\midrule
+Reference & Negative \\
+SFT & This sentence has a positive sentiment. The little girl really wanted to buy that beautiful dress. (0.0) \\
+KD & Negative (100.0) \\
+Teacher & The overall sentiment of this sentence is negative. The little girl wanted to buy a dress but her mom did
+not have enough money. (8.0) \\
+\midrule
+\multicolumn{2}{@{}p{0.97\columnwidth}@{}}{\textit{Closed QA.} ``What did Deneen do in her teens?'' The context begins
+``In her teens in the 1880s, she taught school for a time in Sac County, Iowa. She studied at the Mount Carroll
+Seminary\ldots''} \\
+\midrule
+Reference & In her teens, Deneen taught school in Sac County, Iowa. \\
+SFT & Deneen studied at the Mount Carroll Seminary (later known as Shimer College) and performed well enough in her
+studies to be hired as an instructor of stenography and typewriting. (10.3) \\
+KD & Deneen taught school for a time in Sac County, Iowa. (70.0) \\
+Teacher & Deneen taught school for a time in Sac County, Iowa. (70.0) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Validation and Test Disagree}
+Three patterns that we saw on the validation split did not hold on the test split. On validation, the KD gain
+appeared to grow with data (from +0.69 at 10\% to +1.40 at 100\%); on test it is flat. On validation, top-1 KD
+matched full KD ($-0.04$); on test it lost 0.92 points. On validation, $\tau = 1$ and $\tau = 2$ performed alike
+($-0.17$); on test, $\tau = 1$ lost 1.05 points. None of the validation patterns was itself significant (the
+validation trend test gave $p = 0.27$), and validation scores are optimistically biased because they also selected
+each run's best epoch. With effects of about one ROUGE-L point, 500 test examples and three seeds per setting, single
+comparisons are close to the limit of what can be detected. Fixing all choices before examining the test split,
+correcting for multiple comparisons and reporting intervals rather than only means were therefore necessary, not
+optional, for this study.
+
+\subsection{Training Cost}
+Word-level KD costs 1.5 times as much per training step as SFT (3.4 against 2.2 seconds on the V100), because every
+step also runs the teacher; SeqKD costs the same per step as SFT, plus a single pass in which the teacher answers the
+training prompts. The teacher is trained once (97 minutes) and reused for every student. Since KD with half of the
+data matches SFT with all of it, it also reaches SFT's quality with less student training time: 34 minutes for KD on
+50\% of the data against 45 minutes for SFT on all of it.
 
 \section{Limitations}
-% One model family and one dataset; ROUGE-L as a proxy for quality; small scale; compute budget.
+\label{sec:limitations}
+\textit{Scope.} We study one model family (Llama-3.2), one dataset (Dolly) and one pair of model sizes. The teacher
+is only 3B because it must share a single 32\,GB GPU with the fully fine-tuned 1B student; a larger teacher, a
+larger gap between teacher and student, or other task distributions may change the results.
+
+\textit{Evaluation.} ROUGE-L against a single reference rewards wording as well as correctness and penalises
+correct but verbose answers (Section~\ref{sec:analysis}). We did not run human or model-based evaluation, nor
+general-capability benchmarks, so we cannot say whether distillation also preserves or harms abilities outside
+Dolly's task distribution.
+
+\textit{Statistical power.} With 500 test examples and three seeds per setting, effects of about one ROUGE-L point are
+close to the detection limit. Several individual comparisons are significant only before multiple-comparison
+correction, and three patterns seen on the validation split did not replicate on the test split. Our conclusions
+rest on effects that repeat across settings rather than on single comparisons.
+
+\textit{Tuning.} The student learning rate was tuned for SFT on all data with one seed and reused for every method,
+and KD received only a four-run sweep of $\alpha$ and $\tau$ at one budget and seed. This favours the baseline, but
+it also means that neither KD's hyperparameters nor the learning rate at small budgets were optimised. The
+learning-rate sweep was scored with sampled rather than greedy decoding, because of the library behaviour described
+in Section~\ref{sec:setup}; the four rates scored within about 1.2 ROUGE-L of each other, so the choice is unlikely to
+matter, but it was not rerun.
+
+\textit{Design details.} The ten-epoch control changes the learning-rate schedule as well as the number of epochs.
+SeqKD targets replace 5.1\% of the teacher's answers, the unfinished ones, with references, which slightly mixes
+SeqKD with SFT. The storage figures for top-$k$ distillation are computed rather than measured, because our runs
+computed the teacher's distributions online. Finally, every run uses the standard forward-KL and sequence-level
+objectives; whether the conclusions hold for reverse KL, on-policy or sampling-based sparse distillation remains
+open.
 
 \section{Conclusion}
-\todo{Write last.}
+\label{sec:conclusion}
+We asked when distilling a LoRA-tuned Llama-3.2-3B teacher into a Llama-3.2-1B student pays off, compared with
+fine-tuning the student on the same data. In a controlled design with three seeds per setting and corrected paired
+tests, word-level and sequence-level KD both improve test ROUGE-L by about 1.2 points with all data, closing about
+three quarters of the gap to the teacher, and the resulting student serves 1.7--2.2$\times$ faster with
+2.4$\times$ less memory. The gain is roughly constant across a tenfold range of student data rather than largest
+when data is scarce; KD with half of the data is on par with SFT on all of it, and on small, repeated data KD
+avoids the overfitting that SFT shows. The benefit depends on the full, softened teacher distribution: keeping only
+the top 1, 10 or 100 tokens, or distilling at temperature 1, removes most of it.
+
+For practitioners, these results suggest that a fine-tuned teacher is worth using at any data budget we tested,
+that SeqKD is a cheap alternative that matches word-level KD without running the teacher during training, and that
+top-$k$ shortcuts to reduce storage come at a real cost in quality. Future work should test larger teachers and
+other tasks, evaluate with human or model-based judges, and check whether sampling-based sparse
+targets~\cite{zaidi2025sparse} or distillation on additional unlabelled prompts recover the benefit at low
+storage and small data budgets.
 
 \bibliographystyle{IEEEtran}
 \bibliography{refs}

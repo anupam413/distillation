@@ -1,5 +1,7 @@
 # T1 — Teacher: Llama-3.2-3B (base) + LoRA, fine-tuned on the Dolly train split.
-run_name: T1_teacher_lora_3b
+# v2 (week 2): same training as week 1's T1, but the kept epoch is chosen by validation ROUGE-L,
+# like every student. Week 1's T1 was chosen by validation loss (epoch 1).
+run_name: T1v2_teacher_lora_3b
 model_name: meta-llama/Llama-3.2-3B
 method: sft
 peft: lora
@@ -22,8 +24,10 @@ eval_every_steps: 100
 logging_steps: 10
 gradient_checkpointing: true
 
-select_best: true        # teacher: keep the checkpoint with the lowest validation loss
+select_by: val_rouge     # keep the epoch with the best validation ROUGE-L (generated at each epoch end)
+save_checkpoints: false  # no mid-run checkpoints needed (~2 h run)
 keep_checkpoints: false  # delete intermediate checkpoints once the final model is saved
+save_merged: false       # save only the LoRA adapter (~100 MB, not a 6.4 GB merged copy); scripts merge it on load
 seed: 42
 report_to: none          # or "wandb" (set WANDB_MODE=offline on compute nodes) / "tensorboard"
 num_workers: 2

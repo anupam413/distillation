@@ -11,10 +11,12 @@ I am planning to take a foundational model such as Llama 3 1B from huggingface, 
 
 ## Repository layout
 ```
-configs/   experiment settings (one YAML per run type)
-src/       prepare_data, train, evaluate, smoke_test, collect_results
+configs/   experiment settings (one YAML per run type; KD configs inherit the SFT one)
+src/       prepare_data, train (SFT + KD), evaluate, generation, make_seqkd_data,
+           collect_results, significance, smoke_test
 hpc/       cluster.env (edit this), setup_env.sh, download_assets.sh, activate.sh
-slurm/     submit.sh + one .sbatch per job
+slurm/     submit.sh, submit_tasks.sh + one .sbatch per job
+tasks/     run grids: one line per training run (submitted with slurm/submit_tasks.sh)
 results/   small JSON results per run (commit these)
 paper/     IEEE paper skeleton (main.tex, refs.bib)
 docs/      weekly runbooks

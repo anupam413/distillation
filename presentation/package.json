@@ -1,0 +1,12 @@
+{
+  "name": "kd-presentation",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Builds kd_distillation_talk.pptx from chart_data.json and script.md",
+  "scripts": {
+    "build": "node build_deck.js"
+  },
+  "dependencies": {
+    "pptxgenjs": "3.12.0"
+  }
+}

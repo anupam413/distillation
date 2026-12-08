@@ -1,14 +1,13 @@
-# Install PyTorch FIRST so it matches the cluster's CUDA driver (hpc/setup_env.sh does this).
+# Install PyTorch FIRST so it matches the cluster's GPUs (hpc/setup_env.sh does this).
 # transformers is capped below 5.0 because v5 renamed several APIs this code uses.
+# lm-eval (general benchmarks) is installed in week 3 from requirements-eval.txt to save space now.
 transformers>=4.46,<5.0
-peft>=0.13
+peft>=0.13,<1.0          # peft 1.0 drops support for transformers < 5.6
 accelerate>=1.0
 huggingface_hub>=0.25
-datasets>=3.0
 rouge-score>=0.1.2
 nltk
 pyyaml
 numpy
 pandas
 matplotlib
-lm-eval>=0.4.5

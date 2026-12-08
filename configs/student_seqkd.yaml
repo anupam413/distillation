@@ -1,0 +1,7 @@
+# S3 — Sequence-level KD (Kim & Rush, 2016): plain SFT, but the training targets are the teacher's
+# own greedy answers to the training prompts (data/train_seqkd.jsonl, from src/make_seqkd_data.py).
+# Same order as data/train.jsonl, so train_fraction picks the same prompts as for SFT and KD.
+# Inherits every other setting from student_sft.yaml.
+base_config: configs/student_sft.yaml
+run_name: S3_seqkd_1b
+train_split: train_seqkd

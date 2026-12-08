@@ -1,204 +1,276 @@
-% ---------------------------------------------------------------------------------
-% Starter bibliography, written from memory. BEFORE SUBMITTING, replace each entry with the
-% official BibTeX (Google Scholar "Cite" -> BibTeX, ACL Anthology, DBLP, or OpenReview) to confirm
-% author lists, venues, and pages. Entries marked VERIFY are the ones I am least sure about.
-% ---------------------------------------------------------------------------------
+
 
 % ---- Classic knowledge distillation ----
 @article{hinton2015distilling,
-  title   = {Distilling the Knowledge in a Neural Network},
-  author  = {Hinton, Geoffrey and Vinyals, Oriol and Dean, Jeff},
-  journal = {arXiv preprint arXiv:1503.02531},
-  year    = {2015}
+  title={Distilling the knowledge in a neural network},
+  author={Hinton, Geoffrey},
+  journal={arXiv preprint arXiv:1503.02531},
+  volume={2},
+  year={2015}
 }
 
 @inproceedings{kim2016sequence,
-  title     = {Sequence-Level Knowledge Distillation},
-  author    = {Kim, Yoon and Rush, Alexander M.},
-  booktitle = {Proceedings of the Conference on Empirical Methods in Natural Language Processing (EMNLP)},
-  year      = {2016}
+  title={Sequence-level knowledge distillation},
+  author={Kim, Yoon and Rush, Alexander M},
+  booktitle={Proceedings of the 2016 conference on empirical methods in natural language processing},
+  pages={1317--1327},
+  year={2016}
 }
 
 @article{gou2021knowledge,
-  title   = {Knowledge Distillation: A Survey},
-  author  = {Gou, Jianping and Yu, Baosheng and Maybank, Stephen J. and Tao, Dacheng},
-  journal = {International Journal of Computer Vision},
-  year    = {2021}
+  title={Knowledge distillation: A survey},
+  author={Gou, Jianping and Yu, Baosheng and Maybank, Stephen J and Tao, Dacheng},
+  journal={International journal of computer vision},
+  volume={129},
+  number={6},
+  pages={1789--1819},
+  year={2021},
+  publisher={Springer}
 }
 
 @article{sanh2019distilbert,
-  title   = {{DistilBERT}, a distilled version of {BERT}: smaller, faster, cheaper and lighter},
-  author  = {Sanh, Victor and Debut, Lysandre and Chaumond, Julien and Wolf, Thomas},
-  journal = {arXiv preprint arXiv:1910.01108},
-  year    = {2019}
+  title={DistilBERT, a distilled version of BERT: smaller, faster, cheaper and lighter},
+  author={Sanh, Victor and Debut, Lysandre and Chaumond, Julien and Wolf, Thomas},
+  journal={arXiv preprint arXiv:1910.01108},
+  year={2019}
 }
 
 @inproceedings{jiao2020tinybert,
-  title     = {{TinyBERT}: Distilling {BERT} for Natural Language Understanding},
-  author    = {Jiao, Xiaoqi and Yin, Yichun and Shang, Lifeng and Jiang, Xin and Chen, Xiao and Li, Linlin and Wang, Fang and Liu, Qun},
-  booktitle = {Findings of the Association for Computational Linguistics: EMNLP},
-  year      = {2020}
+  title={Tinybert: Distilling bert for natural language understanding},
+  author={Jiao, Xiaoqi and Yin, Yichun and Shang, Lifeng and Jiang, Xin and Chen, Xiao and Li, Linlin and Wang, Fang and Liu, Qun},
+  booktitle={Findings of the association for computational linguistics: EMNLP 2020},
+  pages={4163--4174},
+  year={2020}
 }
 
 @inproceedings{furlanello2018born,
-  title     = {Born Again Neural Networks},
-  author    = {Furlanello, Tommaso and Lipton, Zachary C. and Tschannen, Michael and Itti, Laurent and Anandkumar, Anima},
-  booktitle = {Proceedings of the International Conference on Machine Learning (ICML)},
-  year      = {2018}
+  title={Born again neural networks},
+  author={Furlanello, Tommaso and Lipton, Zachary and Tschannen, Michael and Itti, Laurent and Anandkumar, Anima},
+  booktitle={International conference on machine learning},
+  pages={1607--1616},
+  year={2018},
+  organization={PMLR}
 }
 
 % ---- Distillation for LLMs ----
 @inproceedings{gu2024minillm,
-  title     = {{MiniLLM}: Knowledge Distillation of Large Language Models},
-  author    = {Gu, Yuxian and Dong, Li and Wei, Furu and Huang, Minlie},
-  booktitle = {International Conference on Learning Representations (ICLR)},
-  year      = {2024}
+  title={Minillm: Knowledge distillation of large language models},
+  author={Gu, Yuxian and Dong, Li and Wei, Furu and Huang, Minlie},
+  booktitle={International Conference on Learning Representations},
+  volume={2024},
+  pages={32694--32717},
+  year={2024}
 }
 
-@inproceedings{agarwal2024gkd,
-  title     = {On-Policy Distillation of Language Models: Learning from Self-Generated Mistakes},
-  author    = {Agarwal, Rishabh and Vieillard, Nino and Zhou, Yongchao and Stanczyk, Piotr and Ramos, Sabela and Geist, Matthieu and Bachem, Olivier},
-  booktitle = {International Conference on Learning Representations (ICLR)},
-  year      = {2024}
+@inproceedings{agarwal2024policy,
+  title={On-policy distillation of language models: Learning from self-generated mistakes},
+  author={Agarwal, Rishabh and Vieillard, Nino and Zhou, Yongchao and Stanczyk, Piotr and Ramos Garea, Sabela and Geist, Matthieu and Bachem, Olivier},
+  booktitle={International Conference on Learning Representations},
+  volume={2024},
+  pages={21246--21263},
+  year={2024}
 }
 
-@inproceedings{ko2024distillm,
-  title     = {{DistiLLM}: Towards Streamlined Distillation for Large Language Models},
-  author    = {Ko, Jongwoo and Kim, Sungnyun and Chen, Tianyi and Yun, Se-Young},
-  booktitle = {Proceedings of the International Conference on Machine Learning (ICML)},
-  year      = {2024}
+@article{ko2024distillm,
+  title={Distillm: Towards streamlined distillation for large language models},
+  author={Ko, Jongwoo and Kim, Sungnyun and Chen, Tianyi and Yun, Se-Young},
+  journal={arXiv preprint arXiv:2402.03898},
+  year={2024}
 }
 
 % VERIFY author list
 @inproceedings{wu2025rethinking,
-  title     = {Rethinking {Kullback-Leibler} Divergence in Knowledge Distillation for Large Language Models},
-  author    = {Wu, Taiqiang and Tao, Chaofan and Wang, Jiahao and Yang, Runming and Zhao, Zhe and Wong, Ngai},
-  booktitle = {Proceedings of the International Conference on Computational Linguistics (COLING)},
-  year      = {2025}
+  title={Rethinking kullback-leibler divergence in knowledge distillation for large language models},
+  author={Wu, Taiqiang and Tao, Chaofan and Wang, Jiahao and Yang, Runming and Zhao, Zhe and Wong, Ngai},
+  booktitle={Proceedings of the 31st International Conference on Computational Linguistics},
+  pages={5737--5755},
+  year={2025}
 }
 
 % VERIFY author list
-@inproceedings{muralidharan2024minitron,
-  title     = {Compact Language Models via Pruning and Knowledge Distillation},
-  author    = {Muralidharan, Saurav and Sreenivas, Sharath Turuvekere and Joshi, Raviraj and Chochowski, Marcin and Patwary, Mostofa and Shoeybi, Mohammad and Catanzaro, Bryan and Kautz, Jan and Molchanov, Pavlo},
-  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
-  year      = {2024}
+@article{muralidharan2024compact,
+  title={Compact language models via pruning and knowledge distillation},
+  author={Muralidharan, Saurav and Turuvekere Sreenivas, Sharath and Joshi, Raviraj and Chochowski, Marcin and Patwary, Mostofa and Shoeybi, Mohammad and Catanzaro, Bryan and Kautz, Jan and Molchanov, Pavlo},
+  journal={Advances in Neural Information Processing Systems},
+  volume={37},
+  pages={41076--41102},
+  year={2024}
 }
 
 % VERIFY author list
 @article{xu2024survey,
-  title   = {A Survey on Knowledge Distillation of Large Language Models},
-  author  = {Xu, Xiaohan and Li, Ming and Tao, Chongyang and Shen, Tao and Cheng, Reynold and Li, Jinyang and Xu, Can and Tao, Dacheng and Zhou, Tianyi},
-  journal = {arXiv preprint arXiv:2402.13116},
-  year    = {2024}
+  title={A survey on knowledge distillation of large language models},
+  author={Xu, Xiaohan and Li, Ming and Tao, Chongyang and Shen, Tao and Cheng, Reynold and Li, Jinyang and Xu, Can and Tao, Dacheng and Zhou, Tianyi},
+  journal={arXiv preprint arXiv:2402.13116},
+  year={2024}
 }
 
-@article{llama3herd,
-  title   = {The {Llama} 3 Herd of Models},
-  author  = {{Llama Team, AI @ Meta}},
-  journal = {arXiv preprint arXiv:2407.21783},
-  year    = {2024}
+@article{grattafiori2024llama,
+  title={The llama 3 herd of models},
+  author={Grattafiori, Aaron and Dubey, Abhimanyu and Jauhri, Abhinav and Pandey, Abhinav and Kadian, Abhishek and Al-Dahle, Ahmad and Letman, Aiesha and Mathur, Akhil and Schelten, Alan and Vaughan, Alex and others},
+  journal={arXiv preprint arXiv:2407.21783},
+  year={2024}
 }
 
 % ---- When and why distillation works ----
 @inproceedings{cho2019efficacy,
-  title     = {On the Efficacy of Knowledge Distillation},
-  author    = {Cho, Jang Hyun and Hariharan, Bharath},
-  booktitle = {Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV)},
-  year      = {2019}
+  title={On the efficacy of knowledge distillation},
+  author={Cho, Jang Hyun and Hariharan, Bharath},
+  booktitle={2019 IEEE/CVF International Conference on Computer Vision (ICCV)},
+  pages={4793--4801},
+  year={2019},
+  organization={IEEE}
 }
 
 @inproceedings{mirzadeh2020improved,
-  title     = {Improved Knowledge Distillation via Teacher Assistant},
-  author    = {Mirzadeh, Seyed Iman and Farajtabar, Mehrdad and Li, Ang and Levine, Nir and Matsukawa, Akihiro and Ghasemzadeh, Hassan},
-  booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence},
-  year      = {2020}
+  title={Improved knowledge distillation via teacher assistant},
+  author={Mirzadeh, Seyed Iman and Farajtabar, Mehrdad and Li, Ang and Levine, Nir and Matsukawa, Akihiro and Ghasemzadeh, Hassan},
+  booktitle={Proceedings of the AAAI conference on artificial intelligence},
+  volume={34},
+  number={04},
+  pages={5191--5198},
+  year={2020}
 }
 
-@inproceedings{stanton2021does,
-  title     = {Does Knowledge Distillation Really Work?},
-  author    = {Stanton, Samuel and Izmailov, Pavel and Kirichenko, Polina and Alemi, Alexander A. and Wilson, Andrew Gordon},
-  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
-  year      = {2021}
+@article{stanton2021does,
+  title={Does knowledge distillation really work?},
+  author={Stanton, Samuel and Izmailov, Pavel and Kirichenko, Polina and Alemi, Alexander A and Wilson, Andrew G},
+  journal={Advances in neural information processing systems},
+  volume={34},
+  pages={6906--6919},
+  year={2021}
 }
 
-@inproceedings{muller2019label,
-  title     = {When Does Label Smoothing Help?},
-  author    = {M{\"u}ller, Rafael and Kornblith, Simon and Hinton, Geoffrey E.},
-  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
-  year      = {2019}
+@article{muller2019does,
+  title={When does label smoothing help?},
+  author={M{\"u}ller, Rafael and Kornblith, Simon and Hinton, Geoffrey E},
+  journal={Advances in neural information processing systems},
+  volume={32},
+  year={2019}
 }
 
 % VERIFY author list and venue
-@inproceedings{busbridge2025distillation,
-  title     = {Distillation Scaling Laws},
-  author    = {Busbridge, Dan and Shidani, Amitis and Weers, Floris and Ramapuram, Jason and Littwin, Etai and Webb, Russ},
-  booktitle = {Proceedings of the International Conference on Machine Learning (ICML)},
-  year      = {2025}
+@article{busbridge2025distillation,
+  title={Distillation scaling laws},
+  author={Busbridge, Dan and Shidani, Amitis and Weers, Floris and Ramapuram, Jason and Littwin, Etai and Webb, Russ},
+  journal={arXiv preprint arXiv:2502.08606},
+  year={2025}
 }
 
 @inproceedings{guo2017calibration,
-  title     = {On Calibration of Modern Neural Networks},
-  author    = {Guo, Chuan and Pleiss, Geoff and Sun, Yu and Weinberger, Kilian Q.},
-  booktitle = {Proceedings of the International Conference on Machine Learning (ICML)},
-  year      = {2017}
+  title={On calibration of modern neural networks},
+  author={Guo, Chuan and Pleiss, Geoff and Sun, Yu and Weinberger, Kilian Q},
+  booktitle={International conference on machine learning},
+  pages={1321--1330},
+  year={2017},
+  organization={PMLR}
 }
 
 % ---- Parameter-efficient fine-tuning ----
 @inproceedings{houlsby2019parameter,
-  title     = {Parameter-Efficient Transfer Learning for {NLP}},
-  author    = {Houlsby, Neil and Giurgiu, Andrei and Jastrzebski, Stanislaw and Morrone, Bruna and de Laroussilhe, Quentin and Gesmundo, Andrea and Attariyan, Mona and Gelly, Sylvain},
-  booktitle = {Proceedings of the International Conference on Machine Learning (ICML)},
-  year      = {2019}
+  title={Parameter-efficient transfer learning for NLP},
+  author={Houlsby, Neil and Giurgiu, Andrei and Jastrzebski, Stanislaw and Morrone, Bruna and De Laroussilhe, Quentin and Gesmundo, Andrea and Attariyan, Mona and Gelly, Sylvain},
+  booktitle={International conference on machine learning},
+  pages={2790--2799},
+  year={2019},
+  organization={PMLR}
 }
 
-@inproceedings{hu2022lora,
-  title     = {{LoRA}: Low-Rank Adaptation of Large Language Models},
-  author    = {Hu, Edward J. and Shen, Yelong and Wallis, Phillip and Allen-Zhu, Zeyuan and Li, Yuanzhi and Wang, Shean and Wang, Lu and Chen, Weizhu},
-  booktitle = {International Conference on Learning Representations (ICLR)},
-  year      = {2022}
+@article{hu2021lora,
+  title={Lora: Low-rank adaptation of large language models},
+  author={Hu, Edward J and Shen, Yelong and Wallis, Phillip and Allen-Zhu, Zeyuan and Li, Yuanzhi and Wang, Shean and Wang, Lu and Chen, Weizhu},
+  journal={arXiv preprint arXiv:2106.09685},
+  year={2021}
 }
 
-@inproceedings{dettmers2023qlora,
-  title     = {{QLoRA}: Efficient Finetuning of Quantized {LLMs}},
-  author    = {Dettmers, Tim and Pagnoni, Artidoro and Holtzman, Ari and Zettlemoyer, Luke},
-  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
-  year      = {2023}
+@article{dettmers2023qlora,
+  title={Qlora: Efficient finetuning of quantized llms},
+  author={Dettmers, Tim and Pagnoni, Artidoro and Holtzman, Ari and Zettlemoyer, Luke},
+  journal={Advances in neural information processing systems},
+  volume={36},
+  pages={10088--10115},
+  year={2023}
 }
 
 % ---- Data and evaluation ----
-@misc{conover2023dolly,
-  title        = {Free {Dolly}: Introducing the World's First Truly Open Instruction-Tuned {LLM}},
-  author       = {Conover, Mike and Hayes, Matt and Mathur, Ankit and Xie, Jianwei and Wan, Jun and Shah, Sam and Ghodsi, Ali and Wendell, Patrick and Zaharia, Matei and Xin, Reynold},
-  howpublished = {Databricks blog},
-  year         = {2023}
+@article{conover2023free,
+  title={Free dolly: Introducing the world’s first truly open instructiontuned llm},
+  author={Conover, Mike and Hayes, Matt and Mathur, Ankit and Xie, Jianwei and Wan, Jun and Shah, Sam and Ghodsi, Ali and Wendell, Patrick and Zaharia, Matei and Xin, Reynold},
+  year={2023}
 }
 
 @inproceedings{lin2004rouge,
-  title     = {{ROUGE}: A Package for Automatic Evaluation of Summaries},
-  author    = {Lin, Chin-Yew},
-  booktitle = {Text Summarization Branches Out (ACL Workshop)},
-  year      = {2004}
+  title={Rouge: A package for automatic evaluation of summaries},
+  author={Lin, Chin-Yew},
+  booktitle={Text summarization branches out},
+  pages={74--81},
+  year={2004}
 }
 
 % VERIFY: use the citation from the lm-evaluation-harness GitHub README
-@misc{gao2024lmeval,
-  title        = {A Framework for Few-Shot Language Model Evaluation},
-  author       = {Gao, Leo and Tow, Jonathan and others},
-  howpublished = {Zenodo},
-  year         = {2024}
+@article{gao2021framework,
+  title={A framework for few-shot language model evaluation},
+  author={Gao, Leo and Tow, Jonathan and Biderman, Stella and Black, Sid and DiPofi, Anthony and Foster, Charles and Golding, Laurence and Hsu, Jeffrey and McDonell, Kyle and Muennighoff, Niklas and others},
+  journal={Zenodo},
+  year={2021}
 }
 
 @inproceedings{koehn2004statistical,
-  title     = {Statistical Significance Tests for Machine Translation Evaluation},
-  author    = {Koehn, Philipp},
-  booktitle = {Proceedings of the Conference on Empirical Methods in Natural Language Processing (EMNLP)},
-  year      = {2004}
+  title={Statistical significance tests for machine translation evaluation},
+  author={Koehn, Philipp},
+  booktitle={Proceedings of the 2004 conference on empirical methods in natural language processing},
+  pages={388--395},
+  year={2004}
 }
 
 @inproceedings{dror2018hitchhiker,
-  title     = {The Hitchhiker's Guide to Testing Statistical Significance in Natural Language Processing},
-  author    = {Dror, Rotem and Baumer, Gili and Shlomov, Segev and Reichart, Roi},
-  booktitle = {Proceedings of the Annual Meeting of the Association for Computational Linguistics (ACL)},
-  year      = {2018}
+  title={The hitchhiker’s guide to testing statistical significance in natural language processing},
+  author={Dror, Rotem and Baumer, Gili and Shlomov, Segev and Reichart, Roi},
+  booktitle={Proceedings of the 56th annual meeting of the association for computational linguistics (volume 1: Long papers)},
+  pages={1383--1392},
+  year={2018}
+}
+
+@inproceedings{zaidi2025sparse,
+  title={Sparse logit sampling: Accelerating knowledge distillation in LLMs},
+  author={Zaidi, Mohd Abbas and Kedia, Akhil and Ahn, Jinwoo and Kwon, Taehwak and Lee, Kangwook and Lee, Haejun and Lee, Joohyung and others},
+  booktitle={Proceedings of the 63rd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)},
+  pages={18085--18108},
+  year={2025}
+}
+
+@article{holm1979simple,
+  title={A simple sequentially rejective multiple test procedure},
+  author={Holm, Sture},
+  journal={Scandinavian journal of statistics},
+  pages={65--70},
+  year={1979},
+  publisher={JSTOR}
+}
+
+@article{gelman2006difference,
+  title={The difference between “significant” and “not significant” is not itself statistically significant},
+  author={Gelman, Andrew and Stern, Hal},
+  journal={The American Statistician},
+  volume={60},
+  number={4},
+  pages={328--331},
+  year={2006},
+  publisher={Taylor \& Francis}
+}
+
+@misc{taori2023stanford,
+  title={Stanford alpaca: An instruction-following llama model},
+  author={Taori, Rohan and Gulrajani, Ishaan and Zhang, Tianyi and Dubois, Yann and Li, Xuechen and Guestrin, Carlos and Liang, Percy and Hashimoto, Tatsunori B},
+  year={2023},
+  publisher={Stanford, CA, USA}
+}
+
+@article{zhou2023lima,
+  title={Lima: Less is more for alignment},
+  author={Zhou, Chunting and Liu, Pengfei and Xu, Puxin and Iyer, Srinivasan and Sun, Jiao and Mao, Yuning and Ma, Xuezhe and Efrat, Avia and Yu, Ping and Yu, Lili and others},
+  journal={Advances in Neural Information Processing Systems},
+  volume={36},
+  pages={55006--55021},
+  year={2023}
 }

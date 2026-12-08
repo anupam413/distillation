@@ -1,0 +1,15 @@
+# S2 — Student with word-level knowledge distillation (Hinton et al., 2015) from the teacher.
+# Inherits EVERY setting from student_sft.yaml (data, steps, learning rate, seed, model selection);
+# only the loss changes:
+#     loss = (1 - kd_alpha) * CE(reference answer) + kd_alpha * T^2 * KL(teacher_T || student_T)
+# on answer tokens only, where _T means softmax at temperature T.
+base_config: configs/student_sft.yaml
+run_name: S2_kd_1b
+method: kd
+teacher_model: $KD_OUTPUT_DIR/T1v2_teacher_lora_3b/final   # LoRA adapter, merged on load
+# Chosen from tasks/week2_kd_tune.txt (25 % data, seed 42, best epoch's val ROUGE-L):
+#   a0.5/T2 34.63 | a0.5/T1 33.81 | a1/T1 33.81 | a1/T2 33.60 | SFT 33.18
+kd_alpha: 0.5
+kd_temperature: 2.0
+kd_top_k: 0             # 0 = the teacher's full distribution; k > 0 = only its top-k tokens (RQ3)
+kd_chunk_tokens: 256    # answer tokens per loss chunk: memory only, does not change the result
